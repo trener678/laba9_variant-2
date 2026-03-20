@@ -1,27 +1,45 @@
 import subprocess
 import json
 
-# данные, которые отправляем в Go
-data = {
-    "message": "hello",
-    "value": 21
-}
 
-# запускаем Go-программу
-process = subprocess.Popen(
-    ["./go_program"],  # путь к собранному Go бинарнику
-    stdin=subprocess.PIPE,
-    stdout=subprocess.PIPE,
-    stderr=subprocess.PIPE,
-    text=True
-)
+class GoClient:
+    def __init__(self, binary_path: str):
+        self.binary_path = binary_path
 
-# отправляем JSON + перевод строки (важно для чтения)
-input_data = json.dumps(data) + "\n"
+    def call(self, payload: dict) -> dict:
+        process = subprocess.Popen(
+            [self.binary_path],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True
+        )
 
-stdout, stderr = process.communicate(input=input_data)
+        try:
+            input_data = json.dumps(payload) + "\n"
 
-if stderr:
-    print("stderr:", stderr)
+            stdout, stderr = process.communicate(input=input_data)
 
-print("Response from Go:", stdout.strip())
+            if stderr:
+                print("Go stderr:", stderr.strip())
+
+            try:
+                return json.loads(stdout)
+            except json.JSONDecodeError as e:
+                raise ValueError(f"Invalid JSON from Go: {stdout}") from e
+
+        finally:
+            process.terminate()
+
+
+if __name__ == "__main__":
+    client = GoClient("./go_program")
+
+    request = {
+        "message": "hello",
+        "value": 21
+    }
+
+    response = client.call(request)
+
+    print("Response:", response)
