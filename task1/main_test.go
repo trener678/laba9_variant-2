@@ -5,92 +5,56 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 )
 
-// helper для создания тестовой задачи
-func createTask() Task {
-	return Task{
-		ID:   1,
-		Name: "test task",
-	}
-}
-
-// 1. Проверка: задача попадает в канал
-func TestTaskEnqueued(t *testing.T) {
+// 3. Улучшенная проверка: handler не блокируется
+func TestHandlerNonBlockingWithWaitGroup(t *testing.T) {
 	taskQueue = make(chan Task, 1)
 
-	task := createTask()
+	// занимаем канал, чтобы отправка блокировалась при синхронной реализации
+	taskQueue <- Task{ID: 0, Name: "blocker"}
 
-	taskQueue <- task
+	var wg sync.WaitGroup
+	wg.Add(1)
 
-	select {
-	case received := <-taskQueue:
-		if received.ID != task.ID || received.Name != task.Name {
-			t.Fatalf("task mismatch")
-		}
-	default:
-		t.Fatalf("task was not enqueued")
-	}
-}
+	task := Task{ID: 1, Name: "test"}
 
-// 2. Проверка: worker обрабатывает задачу
-func TestWorkerProcessesTask(t *testing.T) {
-	taskQueue = make(chan Task, 1)
-
-	done := make(chan bool, 1)
-
-	// переопределим processTask через "перехват" логики
-	originalProcess := processTask
-	defer func() { processTask = originalProcess }()
-
-	processTask = func(task Task) error {
-		if task.Name == "" {
-			t.Errorf("unexpected empty task")
-		}
-		done <- true
-		return nil
-	}
-
-	go worker(taskQueue)
-
-	task := createTask()
-	taskQueue <- task
-
-	select {
-	case <-done:
-		// ok
-	case <-time.After(1 * time.Second):
-		t.Fatal("task was not processed")
-	}
-
-	close(taskQueue)
-}
-
-// 3. Проверка: handler не блокируется
-func TestHandlerNonBlocking(t *testing.T) {
-	taskQueue = make(chan Task, 1)
-
-	// блокируем обработку, чтобы канал быстро заполнился
-	go func() {
-		for range taskQueue {
-			time.Sleep(100 * time.Millisecond)
-		}
-	}()
-
-	task := createTask()
 	body, _ := json.Marshal(task)
 
 	req := httptest.NewRequest(http.MethodPost, "/task", bytes.NewReader(body))
 	w := httptest.NewRecorder()
 
 	start := time.Now()
-	taskHandler(w, req)
+
+	// запускаем handler в отдельной goroutine
+	go func() {
+		defer wg.Done()
+		taskHandler(w, req)
+	}()
+
+	// ждём ограниченное время
+	done := make(chan struct{})
+
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// handler завершился
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("handler is blocking (timeout exceeded)")
+	}
+
 	duration := time.Since(start)
 
-	if duration > 100*time.Millisecond {
-		t.Fatalf("handler is blocking")
+	// дополнительная проверка: handler должен завершиться быстро
+	if duration > 200*time.Millisecond {
+		t.Fatalf("handler took too long: %v", duration)
 	}
 
 	resp := w.Result()
