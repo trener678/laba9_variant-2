@@ -16,23 +16,37 @@ type Response struct {
 	Original string `json:"original"`
 	Length   int    `json:"length"`
 	Double   int    `json:"double"`
+	Error    string `json:"error,omitempty"`
+}
+
+func logErr(v ...interface{}) {
+	fmt.Fprintln(os.Stderr, v...)
 }
 
 func main() {
 	reader := bufio.NewReader(os.Stdin)
 
-	// читаем весь вход
 	input, err := reader.ReadBytes('\n')
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "read error:", err)
+		logErr("read error:", err)
 		return
 	}
 
 	var req Request
 	if err := json.Unmarshal(input, &req); err != nil {
-		fmt.Fprintln(os.Stderr, "json parse error:", err)
+		logErr("json parse error:", err)
+
+		resp := Response{
+			Error: "invalid JSON",
+		}
+
+		out, _ := json.Marshal(resp)
+		fmt.Println(string(out))
 		return
 	}
+
+	// логируем входные данные
+	logErr("received request:", req)
 
 	resp := Response{
 		Original: req.Message,
@@ -40,11 +54,12 @@ func main() {
 		Double:   req.Value * 2,
 	}
 
-	output, err := json.Marshal(resp)
+	out, err := json.Marshal(resp)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "json marshal error:", err)
+		logErr("json marshal error:", err)
 		return
 	}
 
-	fmt.Println(string(output))
+	// stdout — только JSON
+	fmt.Println(string(out))
 }
