@@ -17,11 +17,11 @@ def test_to_uppercase():
     assert your_project.to_uppercase("Rust") == "RUST"
 
 
-def test_reverse_string_empty_error():
+def test_reverse_string_error():
     with pytest.raises(ValueError):
         your_project.reverse_string("")
 
 
-def test_uppercase_empty_error():
+def test_uppercase_error():
     with pytest.raises(ValueError):
         your_project.to_uppercase("   ")

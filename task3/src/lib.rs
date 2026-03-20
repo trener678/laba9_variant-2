@@ -1,25 +1,36 @@
 use pyo3::prelude::*;
 use pyo3::exceptions::PyValueError;
 
+mod logic;
+
+/// Adds two integers.
 #[pyfunction]
 fn add(a: i64, b: i64) -> i64 {
-    a + b
+    logic::add(a, b)
 }
 
+/// Reverses a string.
 #[pyfunction]
 fn reverse_string(input: &str) -> PyResult<String> {
-    if input.is_empty() {
-        return Err(PyValueError::new_err("Input string cannot be empty"));
+    if input.trim().is_empty() {
+        return Err(PyValueError::new_err(
+            "reverse_string: input cannot be empty",
+        ));
     }
-    Ok(input.chars().rev().collect())
+
+    Ok(logic::reverse(input))
 }
 
+/// Converts a string to uppercase.
 #[pyfunction]
 fn to_uppercase(input: &str) -> PyResult<String> {
     if input.trim().is_empty() {
-        return Err(PyValueError::new_err("Input string is empty or whitespace"));
+        return Err(PyValueError::new_err(
+            "to_uppercase: input cannot be empty",
+        ));
     }
-    Ok(input.to_uppercase())
+
+    Ok(logic::to_uppercase(input))
 }
 
 #[pymodule]
