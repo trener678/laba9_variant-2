@@ -1,5 +1,5 @@
 [build-system]
-requires = ["maturin>=1.0"]
+requires = ["maturin>=1.4"]
 build-backend = "maturin"
 
 [project]
@@ -7,3 +7,9 @@ name = "your_project"
 version = "0.1.0"
 description = "Rust Python module"
 requires-python = ">=3.8"
+authors = [
+  { name = "you" }
+]
+
+[tool.maturin]
+module-name = "your_project"
